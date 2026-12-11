@@ -18,6 +18,24 @@ const CALL_BEAT = "Bitcoin closes December 12 at $44,800";
 const CATALYST_BEAT =
   "as the Fed's hawkish rate hike keeps sellers pressing below every daily moving average.";
 
+// Direction anchor: the 10 Dec close was $48,272. This call is a
+// bearish continuation of the slide already underway, so the called
+// close must sit below that close — a target at or above it would
+// contradict the catalyst (sellers pressing, not buyers stepping in).
+const DEC10_CLOSE_USD = 48272;
+
+function parseCalledPrice(line: string): number {
+  const match = line.match(/\$([\d,]+)/);
+  if (match === null) {
+    fail("entry must hold an exact price level");
+  }
+  const price = Number(match[1].replace(/,/g, ""));
+  if (!Number.isFinite(price) || price <= 0) {
+    fail("entry price is not a valid level");
+  }
+  return price;
+}
+
 function buildLine(): string {
   return `${CALL_BEAT} ${CATALYST_BEAT}`;
 }
@@ -85,6 +103,11 @@ function validate(line: string): void {
   if (!line.includes("$44,800")) {
     fail("entry must hold the exact price level: $44,800");
   }
+  // Bearish continuation: the called close must be below the 10 Dec
+  // close, otherwise the sentence would call a bounce, not a slide.
+  if (parseCalledPrice(line) >= DEC10_CLOSE_USD) {
+    fail("entry must call a close below the 10 Dec close of $48,272");
+  }
   if (!line.includes("December 12")) {
     fail("entry must hold the dated close: December 12");
   }
@@ -95,10 +118,14 @@ function validate(line: string): void {
     fail("entry must hold the technical anchor: below every daily moving average");
   }
   // One direction, no hedge: the call must not carry a second
-  // outcome, a maybe, or a counter-direction.
+  // outcome, a maybe, or a counter-direction. Match whole words, not
+  // substrings — a substring check would flag innocent words ("or"
+  // inside "for", "if" inside "gift") and miss nothing it should
+  // catch.
+  const words = line.toLowerCase().replace(/[^a-z0-9$,\s]/g, "").split(/\s+/);
   const hedges = ["maybe", "could", "might", "or", "if", "unless", "either"];
   for (const hedge of hedges) {
-    if (line.toLowerCase().includes(hedge)) {
+    if (words.includes(hedge)) {
       fail(`entry must not hedge: found "${hedge}"`);
     }
   }
